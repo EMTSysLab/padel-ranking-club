@@ -50,9 +50,24 @@ footer{border-top:1px solid #26394d;margin-top:16px}
 </main><script>
 const names=['Allan','Brais','Christofer','Elihú','Edu','Josue','Jonathan','Eleazar'];
 const ratings=[1200,1200,1200,1200,1200,1200,1200,1200];
-const initial=[]; // Sin resultados ficticios: se añadirán al registrar partidos reales.
-let players=[],matches=[];
-function resetDemo(){players=names.map((name,i)=>({name,rating:ratings[i],levelPosition:i+1,played:0,wins:0,losses:0}));matches=structuredClone(initial);localStorage.removeItem('prc-torneo-4-parejas-v1');save();render();}
+const initial=[];
+const fixtures=[
+ {id:"torneo-2026-1",tournamentMatch:1,round:1,court:1,time:"21:30",a:[0,6],b:[4,2]},
+ {id:"torneo-2026-2",tournamentMatch:2,round:1,court:2,time:"21:30",a:[5,1],b:[7,3]},
+ {id:"torneo-2026-3",tournamentMatch:3,round:2,court:1,time:"22:00",a:[0,6],b:[5,1]},
+ {id:"torneo-2026-4",tournamentMatch:4,round:2,court:2,time:"22:00",a:[4,2],b:[7,3]},
+ {id:"torneo-2026-5",tournamentMatch:5,round:3,court:1,time:"22:30",a:[0,6],b:[7,3]},
+ {id:"torneo-2026-6",tournamentMatch:6,round:3,court:2,time:"22:30",a:[4,2],b:[5,1]}
+];
+let players=[],matches=[],selectedFixtureId=null;
+function ensureFixtures(){
+ fixtures.forEach(f=>{
+  if(!matches.some(m=>m.fixtureId===f.id||m.id===f.id)){
+   matches.push({id:f.id,fixtureId:f.id,tournamentMatch:f.tournamentMatch,round:f.round,court:f.court,time:f.time,date:"2026-12-21",status:"pending",source:"fixture",a:[...f.a],b:[...f.b],sets:"",winner:null,createdAt:Date.parse("2026-12-21T"+f.time+":00+01:00")+f.court});
+  }
+ });
+}
+function resetDemo(){players=names.map((name,i)=>({name,rating:ratings[i],levelPosition:i+1,played:0,wins:0,losses:0}));matches=structuredClone(initial);ensureFixtures();localStorage.removeItem('prc-torneo-4-parejas-v1');save();render();}
 function save(){localStorage.setItem('prc-players-v2',JSON.stringify(players));localStorage.setItem('prc-matches-v2',JSON.stringify(matches));}
 function load(){try{players=JSON.parse(localStorage.getItem('prc-players-v2'));matches=JSON.parse(localStorage.getItem('prc-matches-v2'));if(!Array.isArray(players)||players.length!==8||!Array.isArray(matches))resetDemo();else{players.forEach((p,i)=>{p.name=names[i];p.levelPosition=i+1;});save();}}catch{resetDemo();}}
 const ELO_K=32, ELO_BASE=1200;
@@ -76,10 +91,10 @@ function sorted(){return players.map((p,i)=>({...p,i})).sort((a,b)=>b.rating-a.r
 function nm(i){return players[i]?.name||'—'}
 function avatarMarkup(i,cls='avatar'){const initials=players[i].name.split(' ').map(part=>part[0]).slice(0,2).join('').toUpperCase();return '<div class="'+cls+'" aria-label="'+players[i].name+'">'+initials+'</div>'; }
 function date(d){return new Date(d+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'short',year:'numeric'})}
-function render(){const r=sorted();document.getElementById('splayers').textContent=players.length;document.getElementById('smatches').textContent=matches.length;document.getElementById('sleader').textContent=r[0].name;document.getElementById('srating').textContent=matches.length?Math.round(r[0].rating).toLocaleString('es-ES')+' Elo':'Elo provisional';document.getElementById('top').innerHTML=r.slice(0,5).map((p,i)=>'<div class="row"><span class="rank">'+(i+1)+'.</span>'+avatarMarkup(p.i)+'<div class="name"><b>'+p.name+'</b><small>'+p.played+' partidos · '+p.wins+' victorias</small></div><div class="points">'+Math.round(p.rating)+' <small>ELO</small></div></div>').join('');document.getElementById('ranktable').innerHTML=r.map((p,i)=>'<tr><td>'+(i+1)+'</td><td><div class="player">'+avatarMarkup(p.i)+' '+p.name+'</div></td><td><b>'+Math.round(p.rating)+'</b></td><td>'+p.played+'</td><td>'+p.wins+'</td><td>'+p.losses+'</td><td>'+(p.played?Math.round(p.wins/p.played*100):0)+'%</td></tr>').join('');const item=m=>'<div class="match"><small>'+date(m.date)+'</small><strong>'+nm(m.a[0])+' / '+nm(m.a[1])+' <span class="muted">vs</span> '+nm(m.b[0])+' / '+nm(m.b[1])+'</strong><span class="tag">'+m.sets+' · Gana pareja '+m.winner+'</span><small>Variación Elo por jugador: '+(m.eloDelta>=0?'+':'')+m.eloDelta.toFixed(1)+' puntos para pareja '+m.winner+'</small></div>';document.getElementById('recent').innerHTML=matches.slice(0,4).map(item).join('');document.getElementById('history').innerHTML=matches.map(item).join('');['a1','a2','b1','b2'].forEach(id=>{let el=document.getElementById(id),old=el.value;el.innerHTML=players.map((p,i)=>'<option value="'+i+'">'+p.name+' · '+Math.round(p.rating)+' Elo</option>').join('');if(old)el.value=old;});}
+function render(){const r=sorted(),completed=matches.filter(m=>m.status!=='pending'&&['A','B'].includes(m.winner));document.getElementById('splayers').textContent=players.length;document.getElementById('smatches').textContent=completed.length;document.getElementById('sleader').textContent=r[0].name;document.getElementById('srating').textContent=completed.length?Math.round(r[0].rating).toLocaleString('es-ES')+' Elo':'Elo provisional';document.getElementById('top').innerHTML=r.slice(0,5).map((p,i)=>'<div class="row"><span class="rank">'+(i+1)+'.</span>'+avatarMarkup(p.i)+'<div class="name"><b>'+p.name+'</b><small>'+p.played+' partidos · '+p.wins+' victorias</small></div><div class="points">'+Math.round(p.rating)+' <small>ELO</small></div></div>').join('');document.getElementById('ranktable').innerHTML=r.map((p,i)=>'<tr><td>'+(i+1)+'</td><td><div class="player">'+avatarMarkup(p.i)+' '+p.name+'</div></td><td><b>'+Math.round(p.rating)+'</b></td><td>'+p.played+'</td><td>'+p.wins+'</td><td>'+p.losses+'</td><td>'+(p.played?Math.round(p.wins/p.played*100):0)+'%</td></tr>').join('');const item=m=>m.status==='pending'?'<div class="match"><small>Jornada '+m.round+' · '+m.time+' · Pista '+m.court+'</small><strong>'+nm(m.a[0])+' / '+nm(m.a[1])+' <span class="muted">vs</span> '+nm(m.b[0])+' / '+nm(m.b[1])+'</strong><span class="tag">Pendiente de resultado</span><button class="btn" style="margin-top:10px" onclick="completeFixture(\''+m.fixtureId+'\')">Completar resultado</button></div>':'<div class="match"><small>'+date(m.date)+'</small><strong>'+nm(m.a[0])+' / '+nm(m.a[1])+' <span class="muted">vs</span> '+nm(m.b[0])+' / '+nm(m.b[1])+'</strong><span class="tag">'+m.sets+' · Gana pareja '+m.winner+'</span><small>Variación Elo por jugador: '+(m.eloDelta>=0?'+':'')+m.eloDelta.toFixed(1)+' puntos para pareja '+m.winner+'</small></div>';document.getElementById('recent').innerHTML=completed.slice(0,4).map(item).join('')||'<p class="muted">Todavía no hay resultados. Los seis partidos del torneo están preparados en el historial.</p>';document.getElementById('history').innerHTML=[...matches].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(item).join('');['a1','a2','b1','b2'].forEach(id=>{let el=document.getElementById(id),old=el.value;el.innerHTML=players.map((p,i)=>'<option value="'+i+'">'+p.name+' · '+Math.round(p.rating)+' Elo</option>').join('');if(old)el.value=old;});}
 
 let selectedPlayer=0;
-function playerHistory(i){return matches.filter(m=>m.a.includes(i)||m.b.includes(i));}
+function playerHistory(i){return matches.filter(m=>m.status!=='pending'&&['A','B'].includes(m.winner)&&(m.a.includes(i)||m.b.includes(i)));}
 function playerPartners(i){const counts={};playerHistory(i).forEach(m=>{const side=m.a.includes(i)?m.a:m.b;side.filter(x=>x!==i).forEach(x=>counts[x]=(counts[x]||0)+1);});return Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,3);}
 function renderPlayers(){
  const r=sorted(),cards=document.getElementById("playercards");if(!cards)return;
@@ -93,6 +108,7 @@ function renderPlayers(){
 }
 function openPlayer(i){selectedPlayer=i;renderPlayers();}
 
+function completeFixture(id){const m=matches.find(x=>x.fixtureId===id&&x.status==='pending');if(!m)return;selectedFixtureId=id;['a1','a2','b1','b2'].forEach((field,i)=>document.getElementById(field).value=String([...m.a,...m.b][i]));document.getElementById('sets').value='';document.getElementById('notice').textContent='Completando Jornada '+m.round+' · '+m.time+' · Pista '+m.court+'. Introduce el marcador y el ganador.';show('new');}
 function show(page){document.querySelectorAll('section[id]').forEach(s=>s.classList.toggle('hidden',s.id!==page));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='players')renderPlayers();}
 document.getElementById('matchform').addEventListener('submit',e=>{
  e.preventDefault();
@@ -102,8 +118,10 @@ document.getElementById('matchform').addEventListener('submit',e=>{
  if(!parts.length||parts.some(x=>x.length!==2||x.some(n=>!Number.isInteger(n)||n<0)||x[0]===x[1])){notice.textContent='Introduce un marcador válido, por ejemplo 6-4, 6-3.';return;}
  const setsA=parts.filter(x=>x[0]>x[1]).length,setsB=parts.filter(x=>x[1]>x[0]).length,win=document.getElementById('winner').value;
  if(setsA===setsB||((win==='A')!==(setsA>setsB))){notice.textContent='El ganador seleccionado debe coincidir con los sets introducidos.';return;}
- matches.unshift({date:new Date().toISOString().slice(0,10),createdAt:Date.now(),source:'manual',a:ids.slice(0,2),b:ids.slice(2),sets,winner:win});
- rebuildRatings();save();render();notice.textContent='Partido registrado. Variación Elo por jugador: '+(matches[0].eloDelta>=0?'+':'')+matches[0].eloDelta.toFixed(1)+' puntos para la pareja ganadora.';
+ let savedMatch;
+ if(selectedFixtureId){savedMatch=matches.find(m=>m.fixtureId===selectedFixtureId);if(!savedMatch){notice.textContent='No se ha encontrado el partido pendiente.';return;}Object.assign(savedMatch,{status:'completed',source:'tournament',date:new Date().toISOString().slice(0,10),a:ids.slice(0,2),b:ids.slice(2),sets,winner:win});selectedFixtureId=null;}
+ else{savedMatch={date:new Date().toISOString().slice(0,10),createdAt:Date.now(),source:'manual',status:'completed',a:ids.slice(0,2),b:ids.slice(2),sets,winner:win};matches.unshift(savedMatch);}
+ rebuildRatings();save();render();if(document.getElementById('players').classList.contains('hidden')===false)renderPlayers();notice.textContent='Partido registrado. Variación Elo por jugador: '+(savedMatch.eloDelta>=0?'+':'')+savedMatch.eloDelta.toFixed(1)+' puntos para la pareja ganadora.';
 });
-load();rebuildRatings();save();render();
+load();ensureFixtures();rebuildRatings();save();render();
 </script></body></html>
