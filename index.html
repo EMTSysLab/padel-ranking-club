@@ -67,6 +67,24 @@ function ensureFixtures(){
   }
  });
 }
+
+function seedOfficialResults(){
+ const base=Date.parse("2026-12-21T20:00:00+01:00");
+ const official=[
+  {fixtureId:"torneo-2026-5",a:[0,6],b:[7,3],sets:"6-4",winner:"A",order:0},
+  {fixtureId:"torneo-2026-6",a:[4,2],b:[5,1],sets:"6-4",winner:"A",order:1},
+  {fixtureId:"torneo-2026-2",a:[5,1],b:[7,3],sets:"6-2, 4-3",winner:"A",order:2},
+  {fixtureId:"torneo-2026-1",a:[0,6],b:[4,2],sets:"5-6",winner:"B",order:3},
+  {fixtureId:"torneo-2026-4",a:[4,2],b:[7,3],sets:"5-3",winner:"A",order:4},
+  {fixtureId:"torneo-2026-3",a:[0,6],b:[5,1],sets:"5-2",winner:"A",order:5}
+ ];
+ official.forEach((r,i)=>{
+  let m=matches.find(x=>x.fixtureId===r.fixtureId||x.id===r.fixtureId);
+  if(!m){m={id:r.fixtureId,fixtureId:r.fixtureId};matches.push(m);}
+  Object.assign(m,{id:r.fixtureId,fixtureId:r.fixtureId,status:"completed",source:"tournament",date:"2026-12-21",createdAt:base+r.order*60000,a:[...r.a],b:[...r.b],sets:r.sets,winner:r.winner,round:fixtures.find(f=>f.id===r.fixtureId)?.round||1,tournamentMatch:Number(r.fixtureId.split("-").pop()),court:fixtures.find(f=>f.id===r.fixtureId)?.court||1,time:fixtures.find(f=>f.id===r.fixtureId)?.time||""});
+ });
+}
+
 function resetDemo(){players=names.map((name,i)=>({name,rating:ratings[i],levelPosition:i+1,played:0,wins:0,losses:0}));matches=structuredClone(initial);ensureFixtures();localStorage.removeItem('prc-torneo-4-parejas-v1');save();render();}
 function save(){localStorage.setItem('prc-players-v2',JSON.stringify(players));localStorage.setItem('prc-matches-v2',JSON.stringify(matches));}
 function load(){try{players=JSON.parse(localStorage.getItem('prc-players-v2'));matches=JSON.parse(localStorage.getItem('prc-matches-v2'));if(!Array.isArray(players)||players.length!==8||!Array.isArray(matches))resetDemo();else{players.forEach((p,i)=>{p.name=names[i];p.levelPosition=i+1;});save();}}catch{resetDemo();}}
@@ -128,5 +146,5 @@ document.getElementById('matchform').addEventListener('submit',e=>{
  document.getElementById('saveMatchBtn').textContent='Guardar partido y actualizar Elo';document.getElementById('cancelEditBtn').classList.add('hidden');
  rebuildRatings();save();render();if(document.getElementById('players').classList.contains('hidden')===false)renderPlayers();notice.textContent='Partido registrado. Variación Elo por jugador: '+(savedMatch.eloDelta>=0?'+':'')+savedMatch.eloDelta.toFixed(1)+' puntos para la pareja ganadora.';
 });
-load();ensureFixtures();rebuildRatings();save();render();
+load();ensureFixtures();seedOfficialResults();rebuildRatings();save();render();
 </script></body></html>
