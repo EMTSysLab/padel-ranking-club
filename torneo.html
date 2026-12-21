@@ -80,6 +80,7 @@ function syncRanking(){
   B.forEach(i=>{players[i].rating-=change;players[i].played++;players[i][m.winner==="B"?"wins":"losses"]++;});
   m.eloDelta=change;
  });
+ rankingMatches.sort((a,b)=>(Number(b.createdAt)||Date.parse(b.date)||0)-(Number(a.createdAt)||Date.parse(a.date)||0));
  localStorage.setItem(rankingKey,JSON.stringify(rankingMatches));
  localStorage.setItem(playersKey,JSON.stringify(players));
 }
