@@ -38,7 +38,7 @@
 <article class="round"><div class="round-head"><h3>Resumen de la competición</h3><span class="time">En directo</span></div><p class="muted" style="line-height:1.7">Cada pareja disputa tres partidos. Registra el resultado de juegos en cada enfrentamiento y la clasificación se actualizará automáticamente.</p><div class="rule"><b>Objetivo</b><span>Completar los seis enfrentamientos antes de las 23:00.</span></div><p class="note">Los resultados se guardan automáticamente en este navegador. Para compartirlos entre móviles sería necesario añadir almacenamiento centralizado.</p></article>
 </section>
 <div class="section-title"><h2>03 · Clasificación en directo</h2><span class="muted">Se actualiza al introducir resultados</span></div>
-<section class="card"><div class="table-wrap"><table><thead><tr><th>POS.</th><th>PAREJA</th><th>PJ</th><th>V</th><th>D</th><th>JF</th><th>JC</th><th> DIF.</th><th>PTS</th></tr></thead><tbody id="standings"></tbody></table></div><div class="note">Puntuación: victoria 3 puntos, derrota 0. Desempate: diferencia de juegos, juegos a favor y enfrentamiento directo.</div></section>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>POS.</th><th>PAREJA</th><th>PJ</th><th>V</th><th>D</th><th>JF</th><th>JC</th><th> DIF.</th><th>PTS</th></tr></thead><tbody id="standings"></tbody></table></div><div class="note">Puntuación: victoria 3 puntos, derrota 0. Desempate: diferencia de juegos, juegos a favor y enfrentamiento directo. Al completar un marcador con ganador, el resultado se incorpora automáticamente al Elo individual de los cuatro jugadores. Un marcador empatado queda pendiente de desempate.</div></section>
 <div class="section-title"><h2>04 · Normas de juego</h2></div>
 <section class="rules"><div class="rule"><b>⏱️ Tiempo</b><span>30 minutos por jornada: 25 minutos de juego y 5 minutos para cambios y preparación.</span></div><div class="rule"><b>🎾 Formato</b><span>Punto de oro, sin ventaja. Se juega hasta el límite de tiempo establecido.</span></div><div class="rule"><b>🏆 Desempate</b><span>Al acabar, terminar el juego en curso. Si persiste el empate en juegos, punto de oro decisivo.</span></div></section>
 <div class="actions"><button class="btn secondary" id="copy">Copiar clasificación y resultados</button><button class="btn secondary" onclick="window.print()">Imprimir torneo</button><button class="btn danger" id="reset">Borrar resultados</button></div>
@@ -47,21 +47,55 @@
 <script>
 const teams=[{id:"A",name:"Pareja A",players:"Allan Martin / Eleazar"},{id:"B",name:"Pareja B",players:"Brais / Jonathan"},{id:"C",name:"Pareja C",players:"Christofer / Josue"},{id:"D",name:"Pareja D",players:"Elihú / Eduardo Lara"}];
 const matches=[{a:"A",b:"B"},{a:"C",b:"D"},{a:"A",b:"C"},{a:"B",b:"D"},{a:"A",b:"D"},{a:"B",b:"C"}];
-const key="prc-torneo-4-parejas-v1";let results=Array.from({length:6},()=>[null,null]);
+const key="prc-torneo-4-parejas-v1";
+const rankingKey="prc-matches-v2",playersKey="prc-players-v2";
+const roster=["Allan Martin","Brais","Christofer","Elihú","Eduardo Lara","Josue","Jonathan","Eleazar"];
+const teamPlayers={A:[0,7],B:[1,6],C:[2,5],D:[3,4]};
+const ELO_BASE=1200,ELO_K=32;
+let results=Array.from({length:6},()=>[null,null]);
 function load(){try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length===6)results=saved;}catch{}}
-function save(){localStorage.setItem(key,JSON.stringify(results));}
+function expectedScore(a,b){return 1/(1+10**((b-a)/400));}
+function syncRanking(){
+ let rankingMatches=[];try{const stored=JSON.parse(localStorage.getItem(rankingKey));if(Array.isArray(stored))rankingMatches=stored;}catch{}
+ const previous=new Map(rankingMatches.filter(m=>m.source==="tournament").map(m=>[m.tournamentMatch,m]));
+ rankingMatches=rankingMatches.filter(m=>m.source!=="tournament");
+ const now=Date.now();
+ matches.forEach((match,i)=>{
+  const [rawA,rawB]=results[i];
+  if(rawA===null||rawB===null||rawA===""||rawB==="")return;
+  const scoreA=Number(rawA),scoreB=Number(rawB);
+  if(!Number.isFinite(scoreA)||!Number.isFinite(scoreB)||scoreA<0||scoreB<0||scoreA===scoreB)return;
+  const old=previous.get(i+1);
+  rankingMatches.push({date:new Date().toISOString().slice(0,10),createdAt:old?.createdAt??now+i,source:"tournament",tournamentMatch:i+1,a:[...teamPlayers[match.a]],b:[...teamPlayers[match.b]],sets:scoreA+"-"+scoreB,winner:scoreA>scoreB?"A":"B"});
+ });
+ const players=roster.map((name,i)=>({name,rating:ELO_BASE,levelPosition:i+1,played:0,wins:0,losses:0}));
+ const ordered=[...rankingMatches].sort((a,b)=>(Number(a.createdAt)||Date.parse(a.date)||0)-(Number(b.createdAt)||Date.parse(b.date)||0));
+ ordered.forEach(m=>{
+  if(!Array.isArray(m.a)||!Array.isArray(m.b)||m.a.length!==2||m.b.length!==2||!["A","B"].includes(m.winner))return;
+  const A=m.a,B=m.b;
+  if([...A,...B].some(i=>!Number.isInteger(i)||i<0||i>=players.length)||new Set([...A,...B]).size!==4)return;
+  const rA=(players[A[0]].rating+players[A[1]].rating)/2,rB=(players[B[0]].rating+players[B[1]].rating)/2;
+  const change=ELO_K*((m.winner==="A"?1:0)-expectedScore(rA,rB));
+  A.forEach(i=>{players[i].rating+=change;players[i].played++;players[i][m.winner==="A"?"wins":"losses"]++;});
+  B.forEach(i=>{players[i].rating-=change;players[i].played++;players[i][m.winner==="B"?"wins":"losses"]++;});
+  m.eloDelta=change;
+ });
+ localStorage.setItem(rankingKey,JSON.stringify(rankingMatches));
+ localStorage.setItem(playersKey,JSON.stringify(players));
+}
+function save(){localStorage.setItem(key,JSON.stringify(results));syncRanking();}
 function recalc(){
  const stats=Object.fromEntries(teams.map(t=>[t.id,{...t,pj:0,v:0,d:0,jf:0,jc:0,pts:0,dif:0}]));
- matches.forEach((m,i)=>{const [x,y]=results[i];if(x===null||y===null||x===""||y==="")return;const a=Number(x),b=Number(y);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0)return;const A=stats[m.a],B=stats[m.b];A.pj++;B.pj++;A.jf+=a;A.jc+=b;B.jf+=b;B.jc+=a;if(a>b){A.v++;B.d++;A.pts+=3}else if(b>a){B.v++;A.d++;B.pts+=3;}});
+ matches.forEach((m,i)=>{const [x,y]=results[i];if(x===null||y===null||x===""||y==="")return;const a=Number(x),b=Number(y);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0||a===b)return;const A=stats[m.a],B=stats[m.b];A.pj++;B.pj++;A.jf+=a;A.jc+=b;B.jf+=b;B.jc+=a;if(a>b){A.v++;B.d++;A.pts+=3}else{B.v++;A.d++;B.pts+=3;}});
  Object.values(stats).forEach(s=>s.dif=s.jf-s.jc);
  const sorted=Object.values(stats).sort((a,b)=>b.pts-a.pts||b.dif-a.dif||b.jf-a.jf||headToHead(b.id,a.id));
  document.getElementById("standings").innerHTML=sorted.map((s,i)=>'<tr><td>'+(i+1)+'</td><td><span class="team-name">'+s.name+'</span><br><span class="muted">'+s.players+'</span></td><td>'+s.pj+'</td><td>'+s.v+'</td><td>'+s.d+'</td><td>'+s.jf+'</td><td>'+s.jc+'</td><td class="'+(s.dif>0?'positive':s.dif<0?'negative':'')+'">'+(s.dif>0?'+':'')+s.dif+'</td><td><b>'+s.pts+'</b></td></tr>').join("");
- matches.forEach((m,i)=>{const [a,b]=results[i],done=a!==null&&b!==null&&a!==""&&b!=="";const el=document.getElementById("state"+i);el.textContent=done?(Number(a)>Number(b)?m.a+" gana":Number(b)>Number(a)?m.b+" gana":"Empate"):"Pendiente";});
+ matches.forEach((m,i)=>{const [a,b]=results[i],done=a!==null&&b!==null&&a!==""&&b!=="";const el=document.getElementById("state"+i);el.textContent=done?(Number(a)===Number(b)?"Desempate pendiente":(Number(a)>Number(b)?m.a+" gana · Elo actualizado":m.b+" gana · Elo actualizado")):"Pendiente";});
 }
 function headToHead(a,b){for(let i=0;i<matches.length;i++){const m=matches[i],[x,y]=results[i];if(x===null||y===null||x===""||y==="")continue;if(m.a===a&&m.b===b)return Number(x)-Number(y);if(m.a===b&&m.b===a)return Number(y)-Number(x);}return 0;}
 document.querySelectorAll(".score").forEach(input=>{input.addEventListener("input",()=>{const i=Number(input.dataset.match),side=Number(input.dataset.side);const value=input.value;results[i][side]=value===""?null:Math.max(0,Number(value));save();recalc();});});
 document.getElementById("reset").addEventListener("click",()=>{if(!confirm("¿Seguro que quieres borrar todos los resultados del torneo?"))return;results=Array.from({length:6},()=>[null,null]);document.querySelectorAll(".score").forEach(x=>x.value="");save();recalc();});
 document.getElementById("copy").addEventListener("click",async()=>{const lines=["TORNEO DE PÁDEL · 4 PAREJAS","",...matches.map((m,i)=>{const [a,b]=results[i];return m.a+" vs "+m.b+": "+(a===null?"-":a)+" - "+(b===null?"-":b);}),"","CLASIFICACIÓN",...Array.from(document.querySelectorAll("#standings tr")).map((tr,i)=>{const c=tr.querySelectorAll("td");return (i+1)+". "+c[1].innerText.replace("\n"," · ")+" | "+c[8].innerText+" pts | Dif. "+c[7].innerText;})];try{await navigator.clipboard.writeText(lines.join("\n"));const btn=document.getElementById("copy");btn.textContent="¡Copiado!";setTimeout(()=>btn.textContent="Copiar clasificación y resultados",1800);}catch{alert(lines.join("\n"));}});
-load();results.forEach((r,i)=>r.forEach((v,s)=>{if(v!==null){const el=document.querySelector('[data-match="'+i+'"][data-side="'+s+'"]');if(el)el.value=v;}}));recalc();
+load();results.forEach((r,i)=>r.forEach((v,s)=>{if(v!==null){const el=document.querySelector('[data-match="'+i+'"][data-side="'+s+'"]');if(el)el.value=v;}}));syncRanking();recalc();
 </script>
 </body></html>
