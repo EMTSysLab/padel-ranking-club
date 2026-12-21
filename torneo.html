@@ -81,20 +81,36 @@ const roster=["Allan","Brais","Christopher","Elihú","Edu","Josue","Jonathan","E
 const teamPlayers={A:[0,6],B:[4,2],C:[5,1],D:[7,3]};
 const ELO_BASE=1200,ELO_K=32;
 let results=Array.from({length:6},()=>[null,null]);
-function load(){try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length===6)results=saved;}catch{}}
+function load(){
+ const seedKey="prc-official-results-2026-12-21-v1";
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  if(localStorage.getItem(seedKey)==="done"&&Array.isArray(saved)&&saved.length===6)results=saved;
+  else{
+   results=[[5,6],[10,5],[5,2],[5,3],[6,4],[6,4]];
+   localStorage.setItem(seedKey,"done");
+   localStorage.setItem(key,JSON.stringify(results));
+  }
+ }catch{
+  results=[[5,6],[10,5],[5,2],[5,3],[6,4],[6,4]];
+  localStorage.setItem(seedKey,"done");
+  localStorage.setItem(key,JSON.stringify(results));
+ }
+}
 function expectedScore(a,b){return 1/(1+10**((b-a)/400));}
 function syncRanking(){
  let rankingMatches=[];try{const stored=JSON.parse(localStorage.getItem(rankingKey));if(Array.isArray(stored))rankingMatches=stored;}catch{}
  const previous=new Map(rankingMatches.filter(m=>m.source==="tournament").map(m=>[m.tournamentMatch,m]));
  rankingMatches=rankingMatches.filter(m=>m.source!=="tournament");
- const now=Date.now();
+ const chronology=[3,2,5,4,0,1];
+ const base=Date.parse("2026-12-21T20:00:00+01:00");
  matches.forEach((match,i)=>{
   const [rawA,rawB]=results[i];
   if(rawA===null||rawB===null||rawA===""||rawB==="")return;
   const scoreA=Number(rawA),scoreB=Number(rawB);
   if(!Number.isFinite(scoreA)||!Number.isFinite(scoreB)||scoreA<0||scoreB<0||scoreA===scoreB)return;
   const old=previous.get(i+1);
-  rankingMatches.push({date:new Date().toISOString().slice(0,10),createdAt:old?.createdAt??now+i,source:"tournament",tournamentMatch:i+1,a:[...teamPlayers[match.a]],b:[...teamPlayers[match.b]],sets:scoreA+"-"+scoreB,winner:scoreA>scoreB?"A":"B"});
+  rankingMatches.push({date:new Date().toISOString().slice(0,10),createdAt:base+chronology.indexOf(i)*60000,source:"tournament",tournamentMatch:i+1,a:[...teamPlayers[match.a]],b:[...teamPlayers[match.b]],sets:scoreA+"-"+scoreB,winner:scoreA>scoreB?"A":"B"});
  });
  const players=roster.map((name,i)=>({name,rating:ELO_BASE,levelPosition:i+1,played:0,wins:0,losses:0}));
  const ordered=[...rankingMatches].sort((a,b)=>(Number(a.createdAt)||Date.parse(a.date)||0)-(Number(b.createdAt)||Date.parse(b.date)||0));
