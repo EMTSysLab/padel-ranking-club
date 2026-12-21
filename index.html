@@ -85,7 +85,7 @@ function seedOfficialResults(){
  });
 }
 
-function resetDemo(){players=names.map((name,i)=>({name,rating:ratings[i],levelPosition:i+1,played:0,wins:0,losses:0}));matches=structuredClone(initial);ensureFixtures();localStorage.removeItem('prc-torneo-4-parejas-v1');save();render();}
+function resetDemo(){players=names.map((name,i)=>({name,rating:ratings[i],levelPosition:i+1,played:0,wins:0,losses:0}));matches=structuredClone(initial);ensureFixtures();seedOfficialResults();localStorage.removeItem('prc-torneo-4-parejas-v1');save();render();}
 function save(){localStorage.setItem('prc-players-v2',JSON.stringify(players));localStorage.setItem('prc-matches-v2',JSON.stringify(matches));}
 function load(){try{players=JSON.parse(localStorage.getItem('prc-players-v2'));matches=JSON.parse(localStorage.getItem('prc-matches-v2'));if(!Array.isArray(players)||players.length!==8||!Array.isArray(matches))resetDemo();else{players.forEach((p,i)=>{p.name=names[i];p.levelPosition=i+1;});save();}}catch{resetDemo();}}
 const ELO_K=32, ELO_BASE=1200;
